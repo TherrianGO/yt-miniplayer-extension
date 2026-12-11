@@ -1,4 +1,5 @@
 const ytFrame = document.getElementById('ytFrame');
+const playerTitle = document.getElementById('playerTitle');
 const emptyState = document.getElementById('emptyState');
 const openYtLink = document.getElementById('openYtLink');
 const toggleUrlBtn = document.getElementById('toggleUrlBtn');
@@ -7,7 +8,17 @@ const quickUrlInput = document.getElementById('quickUrlInput');
 const snapRatioBtn = document.getElementById('snapRatioBtn');
 const sizeButtons = Array.from(document.querySelectorAll('.ctrl-btn[data-w]'));
 
-function loadVideo(videoId, startSeconds = 0) {
+function loadVideo(options) {
+  const opts = typeof options === 'string' ? { videoId: options } : (options || {});
+  const {
+    videoId,
+    startSeconds = 0,
+    title = null,
+    si = null,
+    list = null,
+    useNoCookie = false
+  } = opts;
+
   if (!videoId) {
     ytFrame.classList.add('hidden');
     emptyState.classList.remove('hidden');
@@ -15,9 +26,20 @@ function loadVideo(videoId, startSeconds = 0) {
   }
   emptyState.classList.add('hidden');
   ytFrame.classList.remove('hidden');
-  ytFrame.src = buildEmbedUrl(videoId, startSeconds, true);
+  ytFrame.src = buildEmbedUrl({
+    videoId,
+    startSeconds,
+    autoplay: true,
+    si,
+    list,
+    useNoCookie
+  });
+  ytFrame.title = title || 'YouTube video player';
+  if (playerTitle) {
+    playerTitle.textContent = title || 'YT MiniPlayer';
+  }
   openYtLink.href = `https://www.youtube.com/watch?v=${videoId}${startSeconds > 0 ? `&t=${startSeconds}s` : ''}`;
-  document.title = `YT MiniPlayer — ${videoId}`;
+  document.title = title ? `${title} — YT MiniPlayer` : `YT MiniPlayer — ${videoId}`;
 }
 
 sizeButtons.forEach((btn) => {
@@ -59,7 +81,7 @@ quickUrlBar.addEventListener('submit', (e) => {
   quickUrlInput.style.borderColor = '#30303c';
   quickUrlBar.classList.add('hidden');
   quickUrlInput.value = '';
-  loadVideo(parsed.videoId, parsed.startSeconds);
+  loadVideo(parsed);
 });
 
 let saveTimeout = null;
@@ -95,5 +117,9 @@ window.addEventListener('beforeunload', () => {
   const params = new URLSearchParams(window.location.search);
   const videoId = params.get('v');
   const startSeconds = parseInt(params.get('t') || '0', 10) || 0;
-  loadVideo(videoId, startSeconds);
+  const title = params.get('title') || null;
+  const si = params.get('si') || null;
+  const list = params.get('list') || null;
+  const useNoCookie = params.get('nocookie') === '1';
+  loadVideo({ videoId, startSeconds, title, si, list, useNoCookie });
 })();

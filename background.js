@@ -5,6 +5,78 @@ const DEFAULT_BOUNDS = {
   top: null
 };
 
+const EMBED_REFERER_RULE_IDS = [101, 102];
+
+/**
+ * Sets a valid HTTPS Referer ONLY for YouTube embed iframes initiated by this
+ * extension's own pages (player.html on chrome-extension://), where Chrome
+ * omits the Referer header natively (triggering YouTube Error 153).
+ * Regular webpages are intentionally left untouched so their real Referer works.
+ */
+async function ensureEmbedRefererRules() {
+  if (!chrome.declarativeNetRequest?.updateDynamicRules) return;
+  const extensionOrigin = `https://${chrome.runtime.id}.chromiumapp.org/`;
+  const rules = [
+    {
+      id: 101,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          {
+            header: 'Referer',
+            operation: 'set',
+            value: extensionOrigin
+          }
+        ]
+      },
+      condition: {
+        urlFilter: '||youtube.com/embed/',
+        initiatorDomains: [chrome.runtime.id],
+        resourceTypes: ['sub_frame']
+      }
+    },
+    {
+      id: 102,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          {
+            header: 'Referer',
+            operation: 'set',
+            value: extensionOrigin
+          }
+        ]
+      },
+      condition: {
+        urlFilter: '||youtube-nocookie.com/embed/',
+        initiatorDomains: [chrome.runtime.id],
+        resourceTypes: ['sub_frame']
+      }
+    }
+  ];
+
+  try {
+    await chrome.declarativeNetRequest.updateDynamicRules({
+      removeRuleIds: EMBED_REFERER_RULE_IDS,
+      addRules: rules
+    });
+  } catch (err) {
+    console.warn('YT MiniPlayer: failed to update embed Referer rules', err);
+  }
+}
+
+chrome.runtime.onInstalled.addListener(() => {
+  ensureEmbedRefererRules();
+});
+
+chrome.runtime.onStartup.addListener(() => {
+  ensureEmbedRefererRules();
+});
+
+ensureEmbedRefererRules();
+
 let activePlayerWindowId = null;
 
 chrome.windows.onRemoved.addListener((windowId) => {
@@ -18,7 +90,16 @@ async function getSavedBounds() {
   return { ...DEFAULT_BOUNDS, ...(playerBounds || {}) };
 }
 
-async function openFloatingWindow({ videoId, startSeconds = 0, width, height }) {
+async function openFloatingWindow({
+  videoId,
+  startSeconds = 0,
+  title = null,
+  si = null,
+  list = null,
+  useNoCookie = false,
+  width,
+  height
+}) {
   const saved = await getSavedBounds();
   const targetWidth = Math.max(240, width || saved.width);
   const targetHeight = Math.max(160, height || saved.height);
@@ -27,6 +108,18 @@ async function openFloatingWindow({ videoId, startSeconds = 0, width, height }) 
   playerUrl.searchParams.set('v', videoId);
   if (startSeconds > 0) {
     playerUrl.searchParams.set('t', String(startSeconds));
+  }
+  if (title) {
+    playerUrl.searchParams.set('title', title);
+  }
+  if (si) {
+    playerUrl.searchParams.set('si', si);
+  }
+  if (list) {
+    playerUrl.searchParams.set('list', list);
+  }
+  if (useNoCookie) {
+    playerUrl.searchParams.set('nocookie', '1');
   }
 
   // Reuse existing floating window if still open

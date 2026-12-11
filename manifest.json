@@ -28,15 +28,6 @@
     "https://www.youtube.com/*",
     "https://www.youtube-nocookie.com/*"
   ],
-  "declarative_net_request": {
-    "rule_resources": [
-      {
-        "id": "yt_embed_rules",
-        "enabled": true,
-        "path": "rules.json"
-      }
-    ]
-  },
   "background": {
     "service_worker": "background.js"
   }

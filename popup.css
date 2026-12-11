@@ -1,7 +1,6 @@
 :root {
   --bg: #0f0f12;
   --surface: #1a1a20;
-  --surface-hover: #24242d;
   --border: #2c2c36;
   --text: #f3f3f6;
   --muted: #9b9ba8;
@@ -17,7 +16,7 @@
 }
 
 body {
-  width: 340px;
+  width: 300px;
   background: var(--bg);
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -101,114 +100,30 @@ h1 {
   text-overflow: ellipsis;
 }
 
-.btn-chip {
+.time-pill {
   flex-shrink: 0;
-  background: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: #fff;
-  border: none;
+  background: rgba(255, 0, 51, 0.2);
+  border: 1px solid rgba(255, 0, 51, 0.45);
   border-radius: 6px;
-  padding: 5px 10px;
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.btn-chip:hover {
-  background: var(--accent-hover);
-}
-
-.form {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.label {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--muted);
-  display: block;
-  margin-bottom: 4px;
-}
-
-.input-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-input[type="text"] {
-  width: 100%;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  color: var(--text);
-  padding: 9px 30px 9px 10px;
-  font-size: 12px;
-  outline: none;
-  transition: border-color 0.15s;
-}
-
-input[type="text"]:focus {
-  border-color: var(--accent);
-}
-
-.btn-icon {
-  position: absolute;
-  right: 6px;
-  background: transparent;
-  border: none;
-  color: var(--muted);
-  cursor: pointer;
-  font-size: 12px;
-  padding: 4px 6px;
-  border-radius: 4px;
-}
-
-.btn-icon:hover {
-  color: var(--text);
-  background: var(--surface-hover);
+  padding: 3px 7px;
 }
 
 .error {
-  font-size: 11px;
+  font-size: 11.5px;
   color: #ff6b81;
-}
-
-.presets {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
-
-.preset {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--muted);
+  background: rgba(255, 0, 51, 0.08);
+  border: 1px solid rgba(255, 0, 51, 0.25);
   border-radius: 8px;
-  padding: 6px 4px;
-  font-size: 10.5px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.preset:hover {
-  background: var(--surface-hover);
-  color: var(--text);
-}
-
-.preset.active {
-  background: rgba(255, 0, 51, 0.14);
-  border-color: var(--accent);
-  color: #fff;
+  padding: 8px 10px;
 }
 
 .actions {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  margin-top: 2px;
 }
 
 .btn-primary {
@@ -217,96 +132,20 @@ input[type="text"]:focus {
   color: #fff;
   border: none;
   border-radius: var(--radius);
-  padding: 10px;
+  padding: 10px 12px;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background 0.15s, opacity 0.15s;
 }
 
-.btn-primary:hover {
+.btn-primary:hover:not(:disabled) {
   background: var(--accent-hover);
 }
 
-.btn-secondary {
-  width: 100%;
-  background: var(--surface);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 8px 10px;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-
-.btn-secondary:hover {
-  background: var(--surface-hover);
-}
-
-.recent {
-  border-top: 1px solid var(--border);
-  padding-top: 10px;
-}
-
-.recent-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 6px;
-}
-
-.link-btn {
-  background: none;
-  border: none;
-  color: var(--muted);
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.link-btn:hover {
-  color: var(--text);
-}
-
-.recent-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.recent-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 7px;
-  border-radius: 8px;
-  background: var(--surface);
-  border: 1px solid transparent;
-  cursor: pointer;
-}
-
-.recent-item:hover {
-  border-color: var(--border);
-  background: var(--surface-hover);
-}
-
-.recent-thumb {
-  width: 44px;
-  height: 25px;
-  border-radius: 4px;
-  object-fit: cover;
-  background: #000;
-  flex-shrink: 0;
-}
-
-.recent-id {
-  font-size: 12px;
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .hidden {

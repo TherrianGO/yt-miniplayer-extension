@@ -13,57 +13,24 @@
         <span class="logo-dot"></span>
         <h1>YT MiniPlayer</h1>
       </div>
-      <span class="badge">Flotante</span>
+      <span class="badge">En pestaña</span>
     </header>
 
     <div id="detectedBanner" class="detected-banner hidden">
       <div class="detected-info">
-        <span class="detected-label">Video detectado en esta pestaña</span>
+        <span id="detectedLabel" class="detected-label">Video detectado</span>
         <span id="detectedTitle" class="detected-title"></span>
       </div>
-      <button id="useDetectedBtn" class="btn-chip" type="button">Usar</button>
+      <span id="detectedTime" class="time-pill hidden"></span>
     </div>
 
-    <form id="launchForm" class="form">
-      <label for="urlInput" class="label">Enlace o ID de YouTube</label>
-      <div class="input-row">
-        <input
-          id="urlInput"
-          type="text"
-          placeholder="https://www.youtube.com/watch?v=..."
-          autocomplete="off"
-          spellcheck="false"
-        />
-        <button id="clearBtn" type="button" class="btn-icon" title="Limpiar">✕</button>
-      </div>
-      <p id="errorMsg" class="error hidden"></p>
+    <p id="errorMsg" class="error hidden"></p>
 
-      <div class="section">
-        <span class="label">Tamaño inicial</span>
-        <div class="presets">
-          <button type="button" class="preset active" data-w="360" data-h="242">Mini (360×202)</button>
-          <button type="button" class="preset" data-w="480" data-h="310">Mediano (480×270)</button>
-          <button type="button" class="preset" data-w="640" data-h="400">Grande (640×360)</button>
-        </div>
-      </div>
-
-      <div class="actions">
-        <button id="openWindowBtn" type="submit" class="btn-primary">
-          Abrir Ventana Flotante
-        </button>
-        <button id="openInPageBtn" type="button" class="btn-secondary">
-          Mini-Reproductor en esta pestaña
-        </button>
-      </div>
-    </form>
-
-    <section id="recentSection" class="recent hidden">
-      <div class="recent-header">
-        <span class="label">Recientes</span>
-        <button id="clearHistoryBtn" type="button" class="link-btn">Borrar</button>
-      </div>
-      <ul id="recentList" class="recent-list"></ul>
-    </section>
+    <div class="actions">
+      <button id="openInPageBtn" type="button" class="btn-primary">
+        Mini-Reproductor en esta pestaña
+      </button>
+    </div>
   </div>
 
   <script src="utils.js"></script>
