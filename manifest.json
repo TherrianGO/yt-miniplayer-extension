@@ -3,7 +3,7 @@
   "name": "YT MiniPlayer — Reproductor Flotante",
   "short_name": "YT MiniPlayer",
   "version": "1.0.0",
-  "description": "Embebe cualquier enlace de YouTube en un mini-reproductor flotante redimensionable o en una ventana independiente.",
+  "description": "Convierte el video actual de YouTube en un mini-reproductor flotante y redimensionable dentro de la misma pestaña.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -19,16 +19,7 @@
     }
   },
   "permissions": [
-    "storage",
     "activeTab",
-    "scripting",
-    "declarativeNetRequest"
-  ],
-  "host_permissions": [
-    "https://www.youtube.com/*",
-    "https://www.youtube-nocookie.com/*"
-  ],
-  "background": {
-    "service_worker": "background.js"
-  }
+    "scripting"
+  ]
 }

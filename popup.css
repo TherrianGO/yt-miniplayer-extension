@@ -1,9 +1,7 @@
 :root {
   --bg: #0f0f12;
   --surface: #1a1a20;
-  --border: #2c2c36;
   --text: #f3f3f6;
-  --muted: #9b9ba8;
   --accent: #ff0033;
   --accent-hover: #e0002d;
   --radius: 10px;

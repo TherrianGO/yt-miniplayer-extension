@@ -68,20 +68,14 @@ async function openInCurrentTab() {
   }
 
   const targetUrl = liveState?.url || tab.url;
-  const parsed = parseYouTubeInput(targetUrl);
+  const parsed = parseYouTubeUrl(targetUrl);
   if (!parsed) {
     showError('No se detectó un video de YouTube en la pestaña actual.');
     return;
   }
 
-  const startSeconds =
-    liveState && typeof liveState.currentTime === 'number' && liveState.currentTime > 0
-      ? liveState.currentTime
-      : parsed.startSeconds;
-
   const title =
     liveState?.title ||
-    parsed.title ||
     (tab.title || '').replace(/^\(\d+\)\s*/, '').replace(/\s*-\s*YouTube$/i, '').trim() ||
     null;
 
@@ -93,8 +87,6 @@ async function openInCurrentTab() {
     const response = await chrome.tabs.sendMessage(tab.id, {
       type: 'YT_MINIPLAYER_INJECT',
       payload: {
-        videoId: parsed.videoId,
-        startSeconds,
         title,
         width: DEFAULT_WIDTH,
         height: DEFAULT_HEIGHT
@@ -121,7 +113,7 @@ openInPageBtn.addEventListener('click', openInCurrentTab);
       return;
     }
 
-    const parsed = parseYouTubeInput(tab.url);
+    const parsed = parseYouTubeUrl(tab.url);
     if (!parsed) {
       openInPageBtn.disabled = true;
       showError('Abre un video de YouTube en esta pestaña para usar el mini-reproductor.');
