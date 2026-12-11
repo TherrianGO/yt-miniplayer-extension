@@ -47,39 +47,45 @@ async function scanBestVideoInTab(tabId) {
   const results = await chrome.scripting.executeScript({
     target: { tabId, allFrames: true },
     func: () => {
-      function collectVideos(root = document, out = []) {
-        if (!root || !root.querySelectorAll) return out;
-        for (const v of root.querySelectorAll('video')) out.push(v);
+      function collectShadowVideos(root, out) {
         for (const el of root.querySelectorAll('*')) {
-          if (el.shadowRoot) collectVideos(el.shadowRoot, out);
+          if (el.shadowRoot) {
+            for (const v of el.shadowRoot.querySelectorAll('video')) out.push(v);
+            collectShadowVideos(el.shadowRoot, out);
+          }
         }
         return out;
       }
 
-      const videos = collectVideos();
-      let best = null;
-      let bestScore = -1;
+      const pickBest = (list) => {
+        let best = null;
+        let bestScore = -1;
+        for (const v of list) {
+          const hasMedia =
+            v.readyState >= 1 || Boolean(v.currentSrc || v.src || v.srcObject);
+          if (!hasMedia) continue;
+          const rect = v.getBoundingClientRect();
+          if (rect.width < 100 || rect.height < 60) continue;
+          const style = window.getComputedStyle(v);
+          if (style.display === 'none' || style.visibility === 'hidden') continue;
 
-      for (const v of videos) {
-        const hasMedia =
-          v.readyState >= 1 || Boolean(v.currentSrc || v.src || v.srcObject);
-        if (!hasMedia) continue;
-        const rect = v.getBoundingClientRect();
-        if (rect.width < 100 || rect.height < 60) continue;
-        const style = window.getComputedStyle(v);
-        if (style.display === 'none' || style.visibility === 'hidden') continue;
+          let score = rect.width * rect.height;
+          if (!v.paused && !v.ended) score += 10_000_000;
+          if (!v.muted && v.volume > 0) score += 1_000_000;
 
-        let score = rect.width * rect.height;
-        if (!v.paused && !v.ended) score += 10_000_000;
-        if (!v.muted && v.volume > 0) score += 1_000_000;
-
-        if (score > bestScore) {
-          bestScore = score;
-          best = v;
+          if (score > bestScore) {
+            bestScore = score;
+            best = v;
+          }
         }
-      }
+        return best ? { best, bestScore } : null;
+      };
 
-      if (!best) return null;
+      const found =
+        pickBest(document.querySelectorAll('video')) ||
+        pickBest(collectShadowVideos(document, []));
+      if (!found) return null;
+      const { best, bestScore } = found;
 
       return {
         score: bestScore,

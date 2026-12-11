@@ -84,19 +84,13 @@
     input.style.background = `linear-gradient(to right, ${fillColor} 0%, ${fillColor} ${pct}%, #353543 ${pct}%, #353543 100%)`;
   }
 
-  /**
-   * Collects all <video> elements across the document and open Shadow DOMs.
-   */
-  function collectAllVideos(root = document, results = []) {
-    if (!root || !root.querySelectorAll) return results;
-    const videos = root.querySelectorAll('video');
-    for (const v of videos) {
-      results.push(v);
-    }
-    const allElements = root.querySelectorAll('*');
-    for (const el of allElements) {
+  function collectShadowVideos(root, results) {
+    for (const el of root.querySelectorAll('*')) {
       if (el.shadowRoot) {
-        collectAllVideos(el.shadowRoot, results);
+        for (const v of el.shadowRoot.querySelectorAll('video')) {
+          results.push(v);
+        }
+        collectShadowVideos(el.shadowRoot, results);
       }
     }
     return results;
@@ -117,13 +111,21 @@
 
   /**
    * Finds the most relevant <video> element on the current page.
+   * Checks light DOM first and only traverses open Shadow DOMs if needed.
    */
   function findBestVideo(minWidth = 140, minHeight = 80) {
     if (lastPlayedVideo && isUsableVideo(lastPlayedVideo, minWidth, minHeight) && !lastPlayedVideo.paused) {
       return lastPlayedVideo;
     }
 
-    const candidates = collectAllVideos().filter((v) => isUsableVideo(v, minWidth, minHeight));
+    let candidates = Array.from(document.querySelectorAll('video')).filter((v) =>
+      isUsableVideo(v, minWidth, minHeight)
+    );
+    if (candidates.length === 0) {
+      candidates = collectShadowVideos(document, []).filter((v) =>
+        isUsableVideo(v, minWidth, minHeight)
+      );
+    }
     if (candidates.length === 0) return null;
 
     let best = null;
@@ -951,6 +953,54 @@
     }
   }
 
+  function buildPlayerMarkup({ showClose = false, showResize = false } = {}) {
+    return `
+      <div class="fmp-topbar${showClose ? ' fmp-header' : ''}">
+        <div class="fmp-brand">
+          <span class="fmp-dot"></span>
+          <span class="fmp-title"></span>
+        </div>
+        <div class="fmp-top-controls">
+          <input class="fmp-opacity" type="range" min="35" max="100" value="100" title="Transparencia" aria-label="Transparencia" />
+          ${showClose ? '<button class="fmp-btn-close" type="button" title="Cerrar y devolver video">✕</button>' : ''}
+        </div>
+      </div>
+      <div class="fmp-slot"></div>
+      <div class="fmp-bar">
+        <div class="fmp-seek-wrap">
+          <input class="fmp-seek" type="range" min="0" max="1000" value="0" aria-label="Progreso del video" />
+        </div>
+        <div class="fmp-bar-row">
+          <div class="fmp-bar-left">
+            <button class="fmp-icon-btn fmp-play-btn" type="button" title="Reproducir / Pausar"></button>
+            <div class="fmp-vol-group">
+              <button class="fmp-icon-btn fmp-mute-btn" type="button" title="Silenciar / Activar sonido"></button>
+              <input class="fmp-vol-slider" type="range" min="0" max="100" value="100" aria-label="Volumen" />
+            </div>
+            <span class="fmp-time">0:00 / 0:00</span>
+          </div>
+          ${showResize ? '<div class="fmp-resize-handle" title="Arrastra para redimensionar"></div>' : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  function prepareRawVideo(videoEl, isRawVideo) {
+    if (!isRawVideo || state.savedStyleCss !== null) return;
+    state.savedControlsAttr = videoEl.hasAttribute('controls')
+      ? videoEl.getAttribute('controls') || ''
+      : null;
+    state.savedStyleCss = videoEl.style.cssText;
+    videoEl.removeAttribute('controls');
+  }
+
+  function createActiveVideoGetter(targetEl, videoEl, isRawVideo) {
+    return () =>
+      isRawVideo
+        ? videoEl
+        : targetEl.querySelector('video.html5-main-video') || targetEl.querySelector('video') || videoEl;
+  }
+
   /**
    * Opens the active video in an always-on-top Document PiP window (or native Video PiP on DRM sites).
    */
@@ -1008,47 +1058,14 @@
 
     ensurePlaceholder(targetEl, 'Reproduciendo en Floating MiniPlayer (siempre encima entre pestañas)');
     injectPipWindowStyles(pipWindow.document);
-
-    if (isRawVideo && state.savedStyleCss === null) {
-      state.savedControlsAttr = videoEl.hasAttribute('controls')
-        ? videoEl.getAttribute('controls') || ''
-        : null;
-      state.savedStyleCss = videoEl.style.cssText;
-      videoEl.removeAttribute('controls');
-    }
+    prepareRawVideo(videoEl, isRawVideo);
 
     const cleanTitle = getCleanTitle(title);
     pipWindow.document.title = cleanTitle;
 
     const shell = pipWindow.document.createElement('div');
     shell.className = 'fmp-pip-shell';
-    shell.innerHTML = `
-      <div class="fmp-topbar">
-        <div class="fmp-brand">
-          <span class="fmp-dot"></span>
-          <span class="fmp-title"></span>
-        </div>
-        <div class="fmp-top-controls">
-          <input class="fmp-opacity" type="range" min="35" max="100" value="100" title="Transparencia" aria-label="Transparencia" />
-        </div>
-      </div>
-      <div class="fmp-slot"></div>
-      <div class="fmp-bar">
-        <div class="fmp-seek-wrap">
-          <input class="fmp-seek" type="range" min="0" max="1000" value="0" aria-label="Progreso del video" />
-        </div>
-        <div class="fmp-bar-row">
-          <div class="fmp-bar-left">
-            <button class="fmp-icon-btn fmp-play-btn" type="button" title="Reproducir / Pausar"></button>
-            <div class="fmp-vol-group">
-              <button class="fmp-icon-btn fmp-mute-btn" type="button" title="Silenciar / Activar sonido"></button>
-              <input class="fmp-vol-slider" type="range" min="0" max="100" value="100" aria-label="Volumen" />
-            </div>
-            <span class="fmp-time">0:00 / 0:00</span>
-          </div>
-        </div>
-      </div>
-    `;
+    shell.innerHTML = buildPlayerMarkup({ showClose: false, showResize: false });
 
     const titleEl = shell.querySelector('.fmp-title');
     const slot = shell.querySelector('.fmp-slot');
@@ -1059,11 +1076,7 @@
     slot.append(targetEl);
     pipWindow.document.body.append(shell);
 
-    const getActiveVideo = () =>
-      isRawVideo
-        ? videoEl
-        : targetEl.querySelector('video.html5-main-video') || targetEl.querySelector('video') || videoEl;
-
+    const getActiveVideo = createActiveVideoGetter(targetEl, videoEl, isRawVideo);
     const controls = attachCustomControls(shell, getActiveVideo, shell, isRawVideo);
 
     const handleKeyDown = (e) => {
@@ -1122,11 +1135,6 @@
     injectPageStyles();
     recoverStaleCard();
 
-    if (state.active && state.mode === 'doc-pip' && state.pipWindow && !state.pipWindow.closed) {
-      state.pipWindow.focus();
-      return { ok: true, mode: 'doc-pip' };
-    }
-
     const existingCard = document.getElementById(CARD_ID);
     if (state.active && existingCard && state.targetEl && existingCard.contains(state.targetEl)) {
       const titleEl = existingCard.querySelector('.fmp-title');
@@ -1147,14 +1155,7 @@
     const { targetEl, videoEl, isRawVideo } = resolved;
 
     ensurePlaceholder(targetEl, 'Reproduciendo en Floating MiniPlayer');
-
-    if (isRawVideo) {
-      state.savedControlsAttr = videoEl.hasAttribute('controls')
-        ? videoEl.getAttribute('controls') || ''
-        : null;
-      state.savedStyleCss = videoEl.style.cssText;
-      videoEl.removeAttribute('controls');
-    }
+    prepareRawVideo(videoEl, isRawVideo);
 
     const startW = Math.max(260, Math.min(width, window.innerWidth - 32));
     const startH = Math.max(146, Math.min(height, window.innerHeight - 108));
@@ -1168,36 +1169,7 @@
     card.style.width = `${startW}px`;
 
     const cleanTitle = getCleanTitle(title);
-
-    card.innerHTML = `
-      <div class="fmp-topbar fmp-header">
-        <div class="fmp-brand">
-          <span class="fmp-dot"></span>
-          <span class="fmp-title"></span>
-        </div>
-        <div class="fmp-top-controls">
-          <input class="fmp-opacity" type="range" min="35" max="100" value="100" title="Transparencia" aria-label="Transparencia" />
-          <button class="fmp-btn-close" type="button" title="Cerrar y devolver video">✕</button>
-        </div>
-      </div>
-      <div class="fmp-slot"></div>
-      <div class="fmp-bar">
-        <div class="fmp-seek-wrap">
-          <input class="fmp-seek" type="range" min="0" max="1000" value="0" aria-label="Progreso del video" />
-        </div>
-        <div class="fmp-bar-row">
-          <div class="fmp-bar-left">
-            <button class="fmp-icon-btn fmp-play-btn" type="button" title="Reproducir / Pausar"></button>
-            <div class="fmp-vol-group">
-              <button class="fmp-icon-btn fmp-mute-btn" type="button" title="Silenciar / Activar sonido"></button>
-              <input class="fmp-vol-slider" type="range" min="0" max="100" value="100" aria-label="Volumen" />
-            </div>
-            <span class="fmp-time">0:00 / 0:00</span>
-          </div>
-          <div class="fmp-resize-handle" title="Arrastra para redimensionar"></div>
-        </div>
-      </div>
-    `;
+    card.innerHTML = buildPlayerMarkup({ showClose: true, showResize: true });
 
     const dragHandle = card.querySelector('.fmp-header');
     const closeBtn = card.querySelector('.fmp-btn-close');
@@ -1212,11 +1184,7 @@
     slot.appendChild(targetEl);
     document.documentElement.appendChild(card);
 
-    const getActiveVideo = () =>
-      isRawVideo
-        ? videoEl
-        : targetEl.querySelector('video.html5-main-video') || targetEl.querySelector('video') || videoEl;
-
+    const getActiveVideo = createActiveVideoGetter(targetEl, videoEl, isRawVideo);
     const controls = attachCustomControls(card, getActiveVideo, card, isRawVideo);
 
     closeBtn.addEventListener('click', (e) => {
@@ -1365,7 +1333,7 @@
     if (message?.type === 'FMP_LAUNCH') {
       openFloatingPlayer(message.payload || {})
         .then((result) => sendResponse(result))
-        .catch(() => sendResponse(openInTabPlayer(message.payload || {})));
+        .catch((err) => sendResponse({ ok: false, error: err?.message || 'Error al abrir el mini-reproductor.' }));
       return true;
     }
   });
