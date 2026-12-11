@@ -1,11 +1,15 @@
 const openInPageBtn = document.getElementById('openInPageBtn');
+const hintMsg = document.getElementById('hintMsg');
 const errorMsg = document.getElementById('errorMsg');
 const detectedBanner = document.getElementById('detectedBanner');
+const detectedHost = document.getElementById('detectedHost');
 const detectedTitle = document.getElementById('detectedTitle');
 const detectedTime = document.getElementById('detectedTime');
 
-const DEFAULT_WIDTH = 380;
-const DEFAULT_HEIGHT = 214;
+const DEFAULT_WIDTH = 420;
+const DEFAULT_HEIGHT = 290;
+
+let detectedVideoInfo = null;
 
 function showError(msg) {
   errorMsg.textContent = msg;
@@ -26,127 +30,168 @@ function formatTime(totalSeconds) {
   return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
 }
 
-async function readYouTubePlaybackState(tabId) {
+function isRestrictedUrl(url) {
+  if (!url) return true;
+  return !/^https?:\/\//i.test(url);
+}
+
+function getHostnameLabel(url) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return 'Video detectado';
+  }
+}
+
+async function scanBestVideoInTab(tabId) {
   const results = await chrome.scripting.executeScript({
-    target: { tabId },
+    target: { tabId, allFrames: true },
     func: () => {
-      const video =
-        document.querySelector('video.html5-main-video') ||
-        document.querySelector('video');
-      let currentTime = 0;
-      if (video && Number.isFinite(video.currentTime) && video.currentTime > 0) {
-        currentTime = Math.floor(video.currentTime);
+      function collectVideos(root = document, out = []) {
+        if (!root || !root.querySelectorAll) return out;
+        for (const v of root.querySelectorAll('video')) out.push(v);
+        for (const el of root.querySelectorAll('*')) {
+          if (el.shadowRoot) collectVideos(el.shadowRoot, out);
+        }
+        return out;
       }
-      const cleanTitle = (document.title || '')
-        .replace(/^\(\d+\)\s*/, '')
-        .replace(/\s*-\s*YouTube$/i, '')
-        .trim();
+
+      const videos = collectVideos();
+      let best = null;
+      let bestScore = -1;
+
+      for (const v of videos) {
+        const hasMedia =
+          v.readyState >= 1 || Boolean(v.currentSrc || v.src || v.srcObject);
+        if (!hasMedia) continue;
+        const rect = v.getBoundingClientRect();
+        if (rect.width < 100 || rect.height < 60) continue;
+        const style = window.getComputedStyle(v);
+        if (style.display === 'none' || style.visibility === 'hidden') continue;
+
+        let score = rect.width * rect.height;
+        if (!v.paused && !v.ended) score += 10_000_000;
+        if (!v.muted && v.volume > 0) score += 1_000_000;
+
+        if (score > bestScore) {
+          bestScore = score;
+          best = v;
+        }
+      }
+
+      if (!best) return null;
+
       return {
-        url: window.location.href,
-        currentTime,
-        title: cleanTitle || null
+        score: bestScore,
+        currentTime: Number.isFinite(best.currentTime) ? Math.floor(best.currentTime) : 0,
+        isLive: best.duration === Infinity,
+        title: (document.title || '')
+          .replace(/^\(\d+\)\s*/, '')
+          .replace(/\s*[-|•]\s*(YouTube|Twitch|Vimeo|Kick)$/i, '')
+          .trim() || null
       };
     }
   });
-  return results?.[0]?.result || null;
+
+  let winner = null;
+  for (const entry of results || []) {
+    if (!entry?.result) continue;
+    if (!winner || entry.result.score > winner.score) {
+      winner = { ...entry.result, frameId: entry.frameId };
+    }
+  }
+  return winner;
 }
 
-async function openInCurrentTab() {
+async function openFloatingPlayer() {
   clearError();
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 
-  if (!tab?.id || !tab.url || tab.url.startsWith('chrome://') || tab.url.startsWith('chrome-extension://')) {
-    showError('Abre un video de YouTube en esta pestaña para activar el mini-reproductor.');
+  if (!tab?.id || isRestrictedUrl(tab.url)) {
+    showError('Abre una página web con un video para activar el mini-reproductor.');
     return;
   }
 
-  let liveState = null;
+  let targetInfo = detectedVideoInfo;
   try {
-    liveState = await readYouTubePlaybackState(tab.id);
+    const fresh = await scanBestVideoInTab(tab.id);
+    if (fresh) targetInfo = fresh;
   } catch {
-    // Fallback to tab.url if script reading fails
+    // Use previously scanned info if available
   }
 
-  const targetUrl = liveState?.url || tab.url;
-  const parsed = parseYouTubeUrl(targetUrl);
-  if (!parsed) {
-    showError('No se detectó un video de YouTube en la pestaña actual.');
+  if (!targetInfo) {
+    showError('No se detectó ningún video reproduciéndose o listo en esta pestaña.');
     return;
   }
 
-  const title =
-    liveState?.title ||
-    (tab.title || '').replace(/^\(\d+\)\s*/, '').replace(/\s*-\s*YouTube$/i, '').trim() ||
-    null;
+  const frameId = typeof targetInfo.frameId === 'number' ? targetInfo.frameId : 0;
+  const cleanTitle =
+    targetInfo.title ||
+    (tab.title || '').replace(/^\(\d+\)\s*/, '').trim() ||
+    'Floating MiniPlayer';
 
   try {
     await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
+      target: { tabId: tab.id, frameIds: [frameId] },
       files: ['content_player.js']
     });
-    const response = await chrome.tabs.sendMessage(tab.id, {
-      type: 'YT_MINIPLAYER_INJECT',
-      payload: {
-        title,
-        width: DEFAULT_WIDTH,
-        height: DEFAULT_HEIGHT
-      }
-    });
+    const response = await chrome.tabs.sendMessage(
+      tab.id,
+      {
+        type: 'FMP_LAUNCH',
+        payload: {
+          title: cleanTitle,
+          width: DEFAULT_WIDTH,
+          height: DEFAULT_HEIGHT
+        }
+      },
+      { frameId }
+    );
     if (response && response.ok === false) {
       showError(response.error || 'No se pudo activar el mini-reproductor.');
       return;
     }
     window.close();
   } catch {
-    showError('No se pudo inyectar el mini-reproductor en esta pestaña.');
+    showError('Esta página no permite inyectar el mini-reproductor.');
   }
 }
 
-openInPageBtn.addEventListener('click', openInCurrentTab);
+openInPageBtn.addEventListener('click', openFloatingPlayer);
 
 (async function init() {
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!tab?.id || !tab.url) {
+    if (!tab?.id || isRestrictedUrl(tab.url)) {
       openInPageBtn.disabled = true;
-      showError('Abre un video de YouTube en esta pestaña para usar el mini-reproductor.');
+      showError('Abre una página web con un video para usar el mini-reproductor.');
       return;
     }
 
-    const parsed = parseYouTubeUrl(tab.url);
-    if (!parsed) {
+    const best = await scanBestVideoInTab(tab.id);
+    if (!best) {
       openInPageBtn.disabled = true;
-      showError('Abre un video de YouTube en esta pestaña para usar el mini-reproductor.');
+      showError('No se encontró ningún video activo en esta pestaña. Reproduce un video y vuelve a abrir.');
       return;
     }
 
-    let currentTime = parsed.startSeconds || 0;
-    let title = (tab.title || parsed.videoId)
-      .replace(/^\(\d+\)\s*/, '')
-      .replace(/\s*-\s*YouTube$/i, '')
-      .trim();
-
-    try {
-      const state = await readYouTubePlaybackState(tab.id);
-      if (state?.currentTime > 0) {
-        currentTime = state.currentTime;
-      }
-      if (state?.title) {
-        title = state.title;
-      }
-    } catch {
-      // Ignore preview read errors
-    }
-
-    detectedTitle.textContent = title || parsed.videoId;
+    detectedVideoInfo = best;
+    detectedHost.textContent = `Video en ${getHostnameLabel(tab.url)}`;
+    detectedTitle.textContent =
+      best.title || (tab.title || '').replace(/^\(\d+\)\s*/, '').trim() || 'Video detectado';
     detectedBanner.classList.remove('hidden');
+    hintMsg.classList.remove('hidden');
 
-    if (currentTime > 0) {
-      detectedTime.textContent = formatTime(currentTime);
+    if (best.isLive) {
+      detectedTime.textContent = 'EN VIVO';
+      detectedTime.classList.remove('hidden');
+    } else if (best.currentTime > 0) {
+      detectedTime.textContent = formatTime(best.currentTime);
       detectedTime.classList.remove('hidden');
     }
   } catch {
     openInPageBtn.disabled = true;
-    showError('No se pudo leer la pestaña actual.');
+    showError('No se pudo analizar la pestaña actual.');
   }
 })();

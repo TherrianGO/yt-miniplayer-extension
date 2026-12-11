@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>YT MiniPlayer</title>
+  <title>Floating Video MiniPlayer</title>
   <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
@@ -11,29 +11,31 @@
     <header class="header">
       <div class="brand">
         <span class="logo-dot"></span>
-        <h1>YT MiniPlayer</h1>
+        <h1>Floating MiniPlayer</h1>
       </div>
-      <span class="badge">En pestaña</span>
+      <span class="badge">Universal</span>
     </header>
 
     <div id="detectedBanner" class="detected-banner hidden">
       <div class="detected-info">
-        <span class="detected-label">Video detectado</span>
+        <span id="detectedHost" class="detected-label">Video detectado</span>
         <span id="detectedTitle" class="detected-title"></span>
       </div>
       <span id="detectedTime" class="time-pill hidden"></span>
     </div>
 
+    <p id="hintMsg" class="hint hidden">
+      También puedes abrirlo siempre encima con el botón «MiniPlayer flotante» en la esquina del video.
+    </p>
     <p id="errorMsg" class="error hidden"></p>
 
     <div class="actions">
       <button id="openInPageBtn" type="button" class="btn-primary">
-        Mini-Reproductor en esta pestaña
+        Abrir MiniPlayer flotante
       </button>
     </div>
   </div>
 
-  <script src="utils.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>
