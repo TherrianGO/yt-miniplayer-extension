@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YT MiniPlayer</title>
+  <link rel="stylesheet" href="player.css" />
+</head>
+<body>
+  <div class="player-shell">
+    <header class="topbar" id="topbar">
+      <div class="topbar-left">
+        <span class="dot"></span>
+        <span class="title">YT MiniPlayer</span>
+      </div>
+
+      <div class="topbar-controls">
+        <button type="button" class="ctrl-btn" data-w="320" data-h="216" title="Mini (320×180)">S</button>
+        <button type="button" class="ctrl-btn" data-w="480" data-h="306" title="Mediano (480×270)">M</button>
+        <button type="button" class="ctrl-btn" data-w="640" data-h="396" title="Grande (640×360)">L</button>
+        <button type="button" id="snapRatioBtn" class="ctrl-btn" title="Ajustar proporción 16:9">16:9</button>
+        <button type="button" id="toggleUrlBtn" class="ctrl-btn" title="Cambiar enlace">URL</button>
+        <a id="openYtLink" class="ctrl-btn link-ctrl" target="_blank" rel="noopener noreferrer" title="Abrir en YouTube">↗</a>
+      </div>
+    </header>
+
+    <form id="quickUrlBar" class="quick-url-bar hidden">
+      <input
+        id="quickUrlInput"
+        type="text"
+        placeholder="Pega otro enlace de YouTube y pulsa Enter..."
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <button type="submit" class="go-btn">Ir</button>
+    </form>
+
+    <main class="video-wrap">
+      <iframe
+        id="ytFrame"
+        src=""
+        title="YouTube MiniPlayer"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+        allowfullscreen
+      ></iframe>
+      <div id="emptyState" class="empty-state hidden">
+        <p>No se encontró un video válido.</p>
+      </div>
+    </main>
+  </div>
+
+  <script src="utils.js"></script>
+  <script src="player.js"></script>
+</body>
+</html>
