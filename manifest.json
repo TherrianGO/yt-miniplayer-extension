@@ -3,7 +3,7 @@
   "name": "Floating Video MiniPlayer",
   "short_name": "Floating MiniPlayer",
   "version": "2.0.0",
-  "description": "Convierte cualquier video web en un mini-reproductor flotante y redimensionable con controles minimalistas que persiste al cambiar de pestaña.",
+  "description": "Reproduce cualquier video web en un mini-reproductor flotante con controles minimalistas que persiste al cambiar de pestaña.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
